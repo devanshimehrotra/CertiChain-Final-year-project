@@ -1,0 +1,49 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_34-93177fd6bfe70aac8d3221846aced7132bd0c54a",
+  "solcVersion": "0.8.34",
+  "solcLongVersion": "0.8.34+commit.80d5c536",
+  "compilerType": "solc",
+  "toolVersions": {
+    "hardhat": "3.22.0"
+  },
+  "userSourceNameMap": {
+    "contracts/certificate.sol": "project/contracts/certificate.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "osaka",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode.linkReferences",
+            "evm.bytecode.object",
+            "evm.bytecode.opcodes",
+            "evm.bytecode.sourceMap",
+            "evm.deployedBytecode.immutableReferences",
+            "evm.deployedBytecode.linkReferences",
+            "evm.deployedBytecode.object",
+            "evm.deployedBytecode.opcodes",
+            "evm.deployedBytecode.sourceMap",
+            "evm.methodIdentifiers"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/certificate.sol": {
+        "content": "\n// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n\ncontract Certificate {\n\n    address public owner;\n\n    struct CertificateData {\n        address issuer;\n        uint256 issuedAt;\n        bool isRevoked;\n    }\n\n    mapping(address => bool) public authorizedInstitutions;\n\n    mapping(bytes32 => CertificateData) public certificates;\n    mapping(bytes32 => bool) public certificateExists;\n\n    event InstitutionAuthorized(address institution, bool status);\n    event CertificateIssued(bytes32 certificateHash, address issuer);\n    event CertificateRevoked(bytes32 certificateHash);\n\n    constructor() {\n        owner = msg.sender;\n    }\n\n    modifier onlyOwner() {\n        require(msg.sender == owner, \"Not authorized\");\n        _;\n    }\n\n    modifier onlyInstitution() {\n        require(authorizedInstitutions[msg.sender], \"Institution not authorized\");\n        _;\n    }\n\n    // Admin approves or removes an institution\n    function setInstitution(address _institution, bool _status)\n        public\n        onlyOwner\n    {\n        require(_institution != address(0), \"Invalid address\");\n\n        authorizedInstitutions[_institution] = _status;\n\n        emit InstitutionAuthorized(_institution, _status);\n    }\n\n    // Authorized institution issues certificate\n    function issueCertificate(bytes32 _hash)\n        public\n        onlyInstitution\n    {\n        require(_hash != bytes32(0), \"Invalid hash\");\n        require(!certificateExists[_hash], \"Already issued\");\n\n        certificates[_hash] = CertificateData({\n            issuer: msg.sender,\n            issuedAt: block.timestamp,\n            isRevoked: false\n        });\n\n        certificateExists[_hash] = true;\n\n        emit CertificateIssued(_hash, msg.sender);\n    }\n\n    // Anyone can verify a certificate\n    function verifyCertificate(bytes32 _hash)\n        public\n        view\n        returns (bool, address, uint256, bool)\n    {\n        CertificateData memory cert = certificates[_hash];\n\n        return (\n            certificateExists[_hash] && !cert.isRevoked,\n            cert.issuer,\n            cert.issuedAt,\n            cert.isRevoked\n        );\n    }\n\n    // Only the original issuing institution can revoke\n    function revokeCertificate(bytes32 _hash)\n        public\n    {\n        require(certificateExists[_hash], \"Certificate not found\");\n        require(\n            certificates[_hash].issuer == msg.sender,\n            \"Only issuer can revoke\"\n        );\n        require(!certificates[_hash].isRevoked, \"Already revoked\");\n\n        certificates[_hash].isRevoked = true;\n\n        emit CertificateRevoked(_hash);\n    }\n}\n"
+      }
+    }
+  }
+}
